@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Álbum da Família</title>
+    <link href="https://cdn.jsdelivr.net/npm/@fontsource/playfair-display@5/400.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@fontsource/dancing-script@5/400.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@fontsource/lato@5/300,400,700.css" rel="stylesheet">
+    <style>
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --gold: #c9a84c; --gold-light: #e8d48b; --gold-dark: #8b6914;
+            --cream: #fdf5e6; --brown: #5c3d2e; --brown-light: #8b6f5e;
+            --rose: #c9707a; --dark: #2a1810;
+        }
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Lato', sans-serif; background: var(--dark); color: var(--brown); overflow-x: hidden; }
+        .bg-pattern {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; z-index: -1;
+            background: radial-gradient(ellipse at 20% 50%, rgba(201,168,76,0.03) 0%, transparent 50%),
+                        radial-gradient(ellipse at 80% 50%, rgba(201,168,76,0.03) 0%, transparent 50%);
+        }
+
+        /* PARCHMENT */
+        #parchment-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            z-index: 10000; display: flex; align-items: center; justify-content: center;
+            flex-direction: column;
+            background: radial-gradient(ellipse at center, #3a2518 0%, #1a0e08 100%);
+            transition: opacity 1s ease, visibility 1s ease;
+        }
+        #parchment-overlay.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+        .parchment-wrapper { perspective: 1200px; width: 90vw; max-width: 700px; height: 70vh; max-height: 500px; }
+        .parchment {
+            width: 100%; height: 100%;
+            background: linear-gradient(135deg, #f5e6c8 0%, #e8d4a8 30%, #f0dbb8 50%, #e8d4a8 70%, #f5e6c8 100%);
+            border-radius: 8px; position: relative; overflow: hidden;
+            box-shadow: 0 0 60px rgba(201,168,76,0.3), inset 0 0 80px rgba(139,105,20,0.15);
+            animation: pAppear 1.5s ease-out forwards;
+        }
+        .parchment-top {
+            position: absolute; top: 0; left: 0; right: 0; height: 26px; z-index: 10;
+            background: linear-gradient(to bottom, #d4b87a, #c9a84c 30%, #b8943a 50%, #c9a84c 70%, #d4b87a);
+            border-radius: 50%; box-shadow: 0 3px 15px rgba(0,0,0,0.3);
+        }
+        .parchment-content {
+            padding: 50px 35px 40px; display: flex; flex-direction: column; align-items: center;
+            justify-content: center; height: 100%; text-align: center; position: relative; z-index: 2;
+        }
+        .parchment-content h1 {
+            font-family: 'Dancing Script', cursive; font-size: clamp(2rem,5vw,3.2rem);
+            color: var(--gold-dark); margin-bottom: 12px; opacity: 0; animation: tIn 1s ease-out 0.8s forwards;
+        }
+        .parchment-content .hearts {
+            margin: 12px 0; opacity: 0; animation: tIn 1s ease-out 1s forwards;
+            color: var(--rose); font-size: 22px; letter-spacing: 8px;
+        }
+        .parchment-content p {
+            font-family: 'Playfair Display', serif; font-size: clamp(0.95rem,2vw,1.1rem);
+            color: var(--brown); line-height: 1.8; max-width: 480px; opacity: 0;
+            animation: tIn 1s ease-out 1.3s forwards;
+        }
+        #openAlbumBtn {
+            margin-top: 25px; padding: 16px 48px;
+            font-family: 'Playfair Display', serif; font-size: 1.15rem;
+            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+            color: white; border: none; border-radius: 50px; cursor: pointer; opacity: 0;
+            animation: tIn 1s ease-out 1.8s forwards; transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(201,168,76,0.4); letter-spacing: 1px; z-index: 10001;
+        }
+        #openAlbumBtn:hover { transform: translateY(-2px) scale(1.05); box-shadow: 0 6px 30px rgba(201,168,76,0.6); }
+        @keyframes pAppear {
+            0% { transform: rotateX(80deg) scaleY(0.1); opacity: 0; }
+            50% { transform: rotateX(-10deg) scaleY(1); opacity: 0.8; }
+            100% { transform: rotateX(0deg) scaleY(1); opacity: 1; }
+        }
+        @keyframes tIn { from { opacity: 0; transform: translateY(15px); } to { opacity: 1; transform: translateY(0); } }
+        .particle {
+            position: absolute; width: 4px; height: 4px; background: var(--gold-light);
+            border-radius: 50%; opacity: 0; animation: pFloat 3s ease-in-out infinite; pointer-events: none;
+        }
+        @keyframes pFloat { 0%,100%{opacity:0;transform:translateY(0) scale(0);} 50%{opacity:0.8;transform:translateY(-40px) scale(1);} }
+
+        /* MAIN */
+        #main-site { opacity: 0; transition: opacity 1.2s ease 0.3s; pointer-events: none; }
+        #main-site.visible { opacity: 1; pointer-events: all; }
+
+        .site-header {
+            background: linear-gradient(135deg, var(--dark) 0%, #3a2518 100%);
+            padding: 14px 20px; text-align: center; position: sticky; top: 0; z-index: 1000;
+            box-shadow: 0 4px 30px rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .header-center { flex: 1; text-align: center; }
+        .header-center h1 {
+            font-family: 'Dancing Script', cursive; font-size: clamp(1.4rem,4vw,2.3rem);
+            color: var(--gold); letter-spacing: 2px;
+        }
+        .header-center .subtitle {
+            font-family: 'Playfair Display', serif; font-size: 0.75rem;
+            color: var(--brown-light); letter-spacing: 3px; text-transform: uppercase;
+        }
+        #gearBtn {
+            width: 46px; height: 46px; min-width: 46px; border-radius: 50%;
+            border: 2px solid var(--gold); background: rgba(201,168,76,0.1);
+            color: var(--gold); font-size: 1.3rem; cursor: pointer;
+            transition: all 0.3s ease; display: flex; align-items: center;
+            justify-content: center; z-index: 1001;
+        }
+        #gearBtn:hover {
+            background: var(--gold); color: var(--dark); transform: rotate(90deg);
+            box-shadow: 0 0 20px rgba(201,168,76,0.5);
+        }
+        #gearBtn:active { transform: scale(0.9) rotate(90deg); }
+
+        .nav-tabs {
+            display: flex; justify-content: center; gap: 8px; padding: 22px 20px;
+            background: linear-gradient(180deg, #3a2518 0%, var(--dark) 100%); flex-wrap: wrap;
+        }
+        .nav-tab {
+            padding: 11px 28px; font-family: 'Playfair Display', serif; font-size: 1rem;
+            color: var(--gold-light); background: transparent; border: 2px solid rgba(201,168,76,0.3);
+            border-radius: 50px; cursor: pointer; transition: all 0.3s ease;
+        }
+        .nav-tab:hover, .nav-tab.active {
+            color: white; border-color: var(--gold); transform: translateY(-2px);
+            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+            box-shadow: 0 4px 15px rgba(201,168,76,0.3);
+        }
+
+        .section { display: none; animation: fUp 0.5s ease-out; }
+        .section.active { display: block; }
+        @keyframes fUp { from { opacity: 0; transform: translateY(25px); } to { opacity: 1; transform: translateY(0); } }
+        .section-content { max-width: 1100px; margin: 0 auto; padding: 20px; }
+
+        .section-header { text-align: center; padding: 35px 20px; }
+        .section-header h2 {
+            font-family: 'Dancing Script', cursive; font-size: clamp(1.8rem,5vw,3.2rem);
+            color: var(--gold); margin-bottom: 6px;
+        }
+        .date-badge {
+            display: inline-block; padding: 5px 18px;
+            background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: white;
+            border-radius: 50px; font-family: 'Playfair Display', serif; font-size: 0.85rem; letter-spacing: 1px;
+        }
+        .section-desc {
+            font-family: 'Playfair Display', serif; font-size: 0.95rem; color: var(--brown-light);
+            margin-top: 12px; max-width: 550px; margin-left: auto; margin-right: auto; line-height: 1.6;
+        }
+
+        .thank-you-section {
+            background: linear-gradient(135deg, rgba(201,168,76,0.08), rgba(201,168,76,0.02));
+            border: 1px solid rgba(201,168,76,0.2); border-radius: 20px;
+            padding: 35px 25px; margin: 25px auto; max-width: 680px; text-align: center; position: relative; overflow: hidden;
+        }
+        .thank-you-section::before {
+            content: '"'; position: absolute; top: -10px; left: 18px;
+            font-family: 'Dancing Script', cursive; font-size: 100px; color: rgba(201,168,76,0.1); line-height: 1;
+        }
+        .thank-you-section h3 {
+            font-family: 'Dancing Script', cursive; font-size: 1.7rem; color: var(--gold); margin-bottom: 12px;
+        }
+        .thank-you-section p {
+            font-family: 'Playfair Display', serif; font-size: 1rem; color: var(--cream);
+            line-height: 1.9; max-width: 530px; margin: 0 auto;
+        }
+
+        .photo-section-title {
+            font-family: 'Playfair Display', serif; font-size: 1.3rem; color: var(--gold-light);
+            text-align: center; margin: 35px 0 20px; position: relative;
+        }
+        .photo-section-title::after { content: ''; display: block; width: 50px; height: 2px; background: var(--gold); margin: 8px auto 0; }
+
+        .photo-grid {
+            display: grid; grid-template-columns: repeat(2, 1fr);
+            gap: 16px; padding: 0 8px;
+        }
+        .photo-card {
+            background: linear-gradient(145deg, #3a2818, #2a1810); border-radius: 14px;
+            overflow: hidden; transition: all 0.4s ease; border: 1px solid rgba(201,168,76,0.1); cursor: pointer;
+        }
+        .photo-card:hover { transform: translateY(-4px); box-shadow: 0 10px 35px rgba(201,168,76,0.2); border-color: rgba(201,168,76,0.3); }
+        .photo-card .pw { position: relative; width: 100%; height: 240px; overflow: hidden; }
+        .photo-card .pw img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease; }
+        .photo-card:hover .pw img { transform: scale(1.05); }
+        .photo-card .po {
+            position: absolute; bottom: 0; left: 0; right: 0; padding: 18px;
+            background: linear-gradient(to top, rgba(0,0,0,0.8), transparent); color: white;
+            transform: translateY(15px); opacity: 0; transition: all 0.4s ease;
+        }
+        .photo-card:hover .po { transform: translateY(0); opacity: 1; }
+        .po h4 { font-family: 'Playfair Display', serif; font-size: 1rem; margin-bottom: 3px; color: var(--gold-light); }
+        .po p { font-size: 0.82rem; color: rgba(255,255,255,0.75); }
+
+        .no-photos { text-align: center; padding: 40px 20px; color: var(--brown-light); font-family: 'Playfair Display', serif; }
+
+        /* SLIDESHOW - Momentos */
+        .slideshow-section { margin: 45px auto; max-width: 850px; text-align: center; }
+        .slideshow-section h3 { font-family: 'Dancing Script', cursive; font-size: 1.7rem; color: var(--gold); margin-bottom: 6px; }
+        .slideshow-section .ssub { font-family: 'Playfair Display', serif; font-size: 0.85rem; color: var(--brown-light); margin-bottom: 20px; }
+        .slideshow-container {
+            position: relative; width: 100%; max-width: 780px; margin: 0 auto;
+            aspect-ratio: 16/10; border-radius: 18px; overflow: hidden;
+            box-shadow: 0 10px 45px rgba(0,0,0,0.5); border: 2px solid rgba(201,168,76,0.2);
+        }
+        .slide { position: absolute; top: 0; left: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 0.7s ease; }
+        .slide.active-slide { opacity: 1; }
+        .slide img { width: 100%; height: 100%; object-fit: cover; }
+        .slide-caption {
+            position: absolute; bottom: 0; left: 0; right: 0; padding: 22px;
+            background: linear-gradient(to top, rgba(0,0,0,0.85), rgba(0,0,0,0.3), transparent); color: white; text-align: left;
+        }
+        .slide-caption h4 { font-family: 'Playfair Display', serif; font-size: 1.1rem; color: var(--gold-light); margin-bottom: 3px; }
+        .slide-caption p { font-size: 0.85rem; color: rgba(255,255,255,0.7); }
+        .slide-controls { display: flex; align-items: center; justify-content: center; gap: 18px; margin-top: 18px; }
+        .slide-btn {
+            width: 42px; height: 42px; border-radius: 50%; border: 2px solid var(--gold);
+            background: transparent; color: var(--gold); font-size: 1.1rem; cursor: pointer;
+            transition: all 0.3s ease; display: flex; align-items: center; justify-content: center;
+        }
+        .slide-btn:hover { background: var(--gold); color: var(--dark); }
+        .sdots { display: flex; gap: 7px; }
+        .sdot {
+            width: 9px; height: 9px; border-radius: 50%; background: rgba(201,168,76,0.3);
+            cursor: pointer; transition: all 0.3s ease; border: none;
+        }
+        .sdot.active-dot { background: var(--gold); transform: scale(1.4); }
+
+        /* LIGHTBOX */
+        .lightbox {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: rgba(0,0,0,0.95); z-index: 9000; display: none;
+            align-items: center; justify-content: center;
+        }
+        .lightbox.open { display: flex; animation: fIn 0.3s ease; }
+        @keyframes fIn { from{opacity:0} to{opacity:1} }
+        .lightbox img { max-width: 90vw; max-height: 85vh; border-radius: 12px; }
+        .lb-close {
+            position: absolute; top: 18px; right: 25px; width: 44px; height: 44px; border-radius: 50%;
+            border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.5); color: white;
+            font-size: 1.3rem; cursor: pointer; display: flex; align-items: center; justify-content: center;
+        }
+        .lb-close:hover { background: rgba(255,255,255,0.2); }
+        .lb-cap { position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); text-align: center; color: white; }
+        .lb-cap h4 { font-family: 'Playfair Display', serif; font-size: 1.2rem; color: var(--gold-light); }
+        .lb-cap p { font-size: 0.85rem; color: rgba(255,255,255,0.6); margin-top: 4px; }
+
+        .site-footer {
+            text-align: center; padding: 35px 20px;
+            background: linear-gradient(0deg, #1a0e08, var(--dark));
+            border-top: 1px solid rgba(201,168,76,0.1); margin-top: 50px;
+        }
+        .site-footer p { font-family: 'Dancing Script', cursive; font-size: 1.2rem; color: var(--gold); }
+        .footer-sub { font-size: 0.75rem; color: var(--brown-light); margin-top: 6px; letter-spacing: 2px; }
+
+        /* AUDIO */
+        .audio-player {
+            position: fixed; bottom: 18px; right: 18px; z-index: 5000;
+            display: none; align-items: center; gap: 8px;
+            background: rgba(42,24,16,0.95); border: 1px solid rgba(201,168,76,0.3);
+            border-radius: 50px; padding: 7px 14px; backdrop-filter: blur(8px);
+        }
+        .audio-player.show { display: flex; }
+        .audio-toggle-btn {
+            width: 34px; height: 34px; border-radius: 50%; border: none;
+            background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+            color: white; font-size: 0.9rem; cursor: pointer; flex-shrink: 0;
+        }
+        .audio-label { color: var(--gold-light); font-family: 'Playfair Display', serif; font-size: 0.75rem; }
+        .audio-wave { display: flex; align-items: flex-end; gap: 2px; height: 18px; }
+        .audio-wave .bar { width: 3px; background: var(--gold); border-radius: 2px; animation: aB 0.8s ease-in-out infinite; }
+        .audio-wave .bar:nth-child(1) { height: 7px; animation-delay: 0s; }
+        .audio-wave .bar:nth-child(2) { height: 12px; animation-delay: 0.2s; }
+        .audio-wave .bar:nth-child(3) { height: 9px; animation-delay: 0.4s; }
+        .audio-wave .bar:nth-child(4) { height: 16px; animation-delay: 0.1s; }
+        .audio-wave .bar:nth-child(5) { height: 5px; animation-delay: 0.3s; }
+        .audio-wave.paused .bar { animation: none; height: 3px !important; }
+        @keyframes aB { 0%,100%{transform:scaleY(0.5)} 50%{transform:scaleY(1)} }
+
+        /* LOADING INDICATOR */
+        .loading-spinner {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 60px 20px; color: var(--gold-light); font-family: 'Playfair Display', serif;
+        }
+        .spinner {
+            width: 40px; height: 40px; border: 3px solid rgba(201,168,76,0.2);
+            border-top-color: var(--gold); border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin-bottom: 15px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* SETTINGS */
+        #settingsOverlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.75); z-index: 11000;
+            display: none; align-items: center; justify-content: center;
+            backdrop-filter: blur(4px);
+        }
+        #settingsOverlay.open { display: flex; animation: fIn 0.3s ease; }
+        .settings-panel {
+            background: #2a1810; border: 1px solid rgba(201,168,76,0.3); border-radius: 18px;
+            width: 95vw; max-width: 780px; max-height: 90vh; overflow-y: auto;
+            box-shadow: 0 20px 70px rgba(0,0,0,0.6);
+        }
+        .settings-hdr {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 16px 22px; border-bottom: 1px solid rgba(201,168,76,0.2);
+            position: sticky; top: 0; background: #2a1810; z-index: 10;
+            border-radius: 18px 18px 0 0;
+        }
+        .settings-hdr h2 { font-family: 'Dancing Script', cursive; font-size: 1.6rem; color: var(--gold); }
+        .settings-x {
+            width: 38px; height: 38px; border-radius: 50%; border: 1px solid rgba(201,168,76,0.3);
+            background: transparent; color: var(--gold-light); font-size: 1.1rem; cursor: pointer;
+            display: flex; align-items: center; justify-content: center;
+        }
+        .settings-x:hover { background: rgba(201,168,76,0.1); }
+        .s-body { padding: 22px; }
+
+        .pass-screen { text-align: center; padding: 35px 18px; }
+        .pass-screen .big-lock { font-size: 55px; margin-bottom: 16px; }
+        .pass-screen h3 { font-family: 'Dancing Script', cursive; font-size: 1.4rem; color: var(--gold); margin-bottom: 6px; }
+        .pass-screen > p { color: var(--brown-light); margin-bottom: 22px; font-size: 0.9rem; }
+        .pass-row { display: flex; gap: 10px; max-width: 340px; margin: 0 auto 12px; }
+        .pass-row input {
+            flex: 1; padding: 11px 16px; border: 2px solid rgba(201,168,76,0.3);
+            border-radius: 10px; background: rgba(0,0,0,0.3); color: var(--cream);
+            font-size: 1rem; outline: none;
+        }
+        .pass-row input:focus { border-color: var(--gold); }
+        .pass-row input::placeholder { color: rgba(255,255,255,0.25); }
+        .pass-go {
+            padding: 11px 22px; background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+            color: white; border: none; border-radius: 10px; font-size: 0.95rem; cursor: pointer;
+        }
+        .pass-go:hover { opacity: 0.9; }
+        .pass-err { color: var(--rose); font-size: 0.85rem; margin-top: 8px; min-height: 18px; }
+
+        .s-tabs { display: flex; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+        .s-tab {
+            padding: 7px 16px; font-size: 0.85rem; color: var(--brown-light);
+            background: rgba(0,0,0,0.2); border: 1px solid rgba(201,168,76,0.15);
+            border-radius: 8px; cursor: pointer; transition: all 0.3s ease;
+        }
+        .s-tab:hover { border-color: rgba(201,168,76,0.4); color: var(--gold-light); }
+        .s-tab.active { background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: white; border-color: var(--gold); }
+        .s-content { display: none; }
+        .s-content.active { display: block; animation: fUp 0.3s ease; }
+
+        .s-group { margin-bottom: 20px; }
+        .s-group label { display: block; font-family: 'Playfair Display', serif; font-size: 0.9rem; color: var(--gold-light); margin-bottom: 6px; }
+        .s-group input[type="text"], .s-group input[type="url"], .s-group textarea {
+            width: 100%; padding: 10px 14px; border: 1px solid rgba(201,168,76,0.2);
+            border-radius: 8px; background: rgba(0,0,0,0.3); color: var(--cream);
+            font-family: 'Lato', sans-serif; font-size: 0.9rem; outline: none; resize: vertical;
+        }
+        .s-group input:focus, .s-group textarea:focus { border-color: var(--gold); }
+        .s-group textarea { min-height: 100px; }
+        .s-group .hint { font-size: 0.75rem; color: var(--brown-light); margin-top: 4px; }
+        .s-save {
+            width: 100%; padding: 13px; background: linear-gradient(135deg, var(--gold), var(--gold-dark));
+            color: white; border: none; border-radius: 10px; font-size: 1rem; cursor: pointer; margin-top: 8px;
+        }
+        .s-save:hover { opacity: 0.9; }
+
+        .toast {
+            position: fixed; bottom: 25px; left: 50%; transform: translateX(-50%) translateY(80px);
+            background: linear-gradient(135deg, var(--gold), var(--gold-dark)); color: white;
+            padding: 12px 28px; border-radius: 10px; font-size: 0.95rem; z-index: 99999;
+            transition: transform 0.4s ease; box-shadow: 0 8px 35px rgba(0,0,0,0.4);
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+        ::-webkit-scrollbar { width: 7px; }
+        ::-webkit-scrollbar-track { background: var(--dark); }
+        ::-webkit-scrollbar-thumb { background: var(--gold-dark); border-radius: 4px; }
+        .settings-panel::-webkit-scrollbar { width: 5px; }
+        .settings-panel::-webkit-scrollbar-thumb { background: rgba(201,168,76,0.25); }
+
+        @media (max-width:768px) {
+            .photo-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+            .photo-card .pw { height: 160px; }
+            .parchment-wrapper { width: 95vw; height: 65vh; }
+            .parchment-content { padding: 35px 22px 30px; }
+            .nav-tab { padding: 9px 18px; font-size: 0.88rem; }
+            .thank-you-section { padding: 25px 16px; margin: 18px 8px; }
+            .slideshow-container { aspect-ratio: 4/3; }
+            .settings-panel { width: 98vw; max-height: 95vh; }
+        }
+        @media (max-width:480px) {
+            .photo-grid { grid-template-columns: 1fr; }
+            .nav-tab { padding: 7px 14px; font-size: 0.82rem; }
+            .audio-player { bottom: 8px; right: 8px; padding: 5px 10px; }
+            #gearBtn { width: 40px; height: 40px; min-width: 40px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-pattern"></div>
+
+    <!-- PARCHMENT -->
+    <div id="parchment-overlay">
+        <div class="parchment-wrapper">
+            <div class="parchment" id="parchment">
+                <div class="parchment-top"></div>
+                <div class="parchment-content">
+                    <h1 id="parchTitle">Para Minha Família</h1>
+                    <div class="hearts">♥ ♥ ♥</div>
+                    <p id="parchMsg">Este álbum foi criado com todo o amor do mundo para vocês. Cada foto, cada palavra, carrega um pedacinho da gratidão que tenho por cada momento que vivemos juntos.</p>
+                </div>
+            </div>
+        </div>
+        <button id="openAlbumBtn">✦ Abrir o Álbum ✦</button>
+    </div>
+
+    <!-- LIGHTBOX -->
+    <div class="lightbox" id="lightbox">
+        <button class="lb-close" id="lbClose">✕</button>
+        <img src="" alt="" id="lbImg">
+        <div class="lb-cap"><h4 id="lbTitle"></h4><p id="lbDesc"></p></div>
+    </div>
+
+    <!-- AUDIO -->
+    <div class="audio-player" id="audioPlayer">
+        <div class="audio-wave" id="audioWave">
+            <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
+        </div>
+        <span class="audio-label" id="audioLabel">♪ Melodia</span>
+        <button class="audio-toggle-btn" id="audioToggle">▶</button>
+    </div>
+
+    <!-- MAIN -->
+    <div id="main-site">
+        <header class="site-header">
+            <div class="header-center">
+                <h1 id="siteTitle">📖 Álbum da Família</h1>
+                <div class="subtitle">Momentos que guardo no coração</div>
+            </div>
+            <button id="gearBtn" title="Configurações">⚙</button>
+        </header>
+
+        <nav class="nav-tabs">
+            <button class="nav-tab active" onclick="goSection('Mae',this)">💐 Mãe</button>
+            <button class="nav-tab" onclick="goSection('Pai',this)">👔 Pai</button>
+            <button class="nav-tab" onclick="goSection('Casal M',this)">💑 Casal M</button>
+        </nav>
+
+        <!-- SEÇÃO: MAE -->
+        <section class="section active" id="sec-Mae">
+            <div class="section-content">
+                <div class="section-header">
+                    <h2 id="maeTitle">Minha Querida Mamãe</h2>
+                    <span class="date-badge">🎂 14 de Abril</span>
+                    <p class="section-desc" id="maeDesc">A mulher mais forte, linda e amorosa que conheço.</p>
+                </div>
+                <div class="thank-you-section">
+                    <h3 id="maeThankTitle">Obrigado, Mãe</h3>
+                    <p id="maeThankMsg">Mãe, obrigado por tudo. Você é minha heroína, meu porto seguro, meu maior exemplo. Eu te amo mais do que palavras podem expressar! 💛</p>
+                </div>
+                <h3 class="photo-section-title">📸 Fotos Especiais</h3>
+                <div id="maeLoading" class="loading-spinner"><div class="spinner"></div>Carregando fotos...</div>
+                <div class="photo-grid" id="maePrincipal"></div>
+                <div id="maeNoPhotos" class="no-photos" style="display:none;">Nenhuma foto encontrada.<br><small>Adicione fotos em <b>fotos/Mae/</b> nomeadas como 1.jpg, 2.jpg, etc.</small></div>
+                <div id="maeMomentosSection" style="display:none;">
+                    <h3 class="photo-section-title">✨ Momentos</h3>
+                    <div class="slideshow-section">
+                        <p class="ssub">Lembranças que aquecem o coração</p>
+                        <div class="slideshow-container" id="maeSlideshow"></div>
+                        <div class="slide-controls">
+                            <button class="slide-btn" onclick="prevSlide('mae')">◀</button>
+                            <div class="sdots" id="maeDots"></div>
+                            <button class="slide-btn" onclick="nextSlide('mae')">▶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEÇÃO: PAI -->
+        <section class="section" id="sec-Pai">
+            <div class="section-content">
+                <div class="section-header">
+                    <h2 id="paiTitle">Meu Grande Pai</h2>
+                    <span class="date-badge">🎂 20 de Abril</span>
+                    <p class="section-desc" id="paiDesc">O homem que me ensinou o valor da força e do amor.</p>
+                </div>
+                <div class="thank-you-section">
+                    <h3 id="paiThankTitle">Obrigado, Pai</h3>
+                    <p id="paiThankMsg">Pai, obrigado por ser meu exemplo, meu guia, meu herói. Cada momento ao seu lado é uma bênção. Te amo demais! 💙</p>
+                </div>
+                <h3 class="photo-section-title">📸 Fotos Especiais</h3>
+                <div id="paiLoading" class="loading-spinner"><div class="spinner"></div>Carregando fotos...</div>
+                <div class="photo-grid" id="paiPrincipal"></div>
+                <div id="paiNoPhotos" class="no-photos" style="display:none;">Nenhuma foto encontrada.<br><small>Adicione fotos em <b>fotos/Pai/</b> nomeadas como 1.jpg, 2.jpg, etc.</small></div>
+                <div id="paiMomentosSection" style="display:none;">
+                    <h3 class="photo-section-title">✨ Momentos</h3>
+                    <div class="slideshow-section">
+                        <p class="ssub">Lembranças que aquecem o coração</p>
+                        <div class="slideshow-container" id="paiSlideshow"></div>
+                        <div class="slide-controls">
+                            <button class="slide-btn" onclick="prevSlide('pai')">◀</button>
+                            <div class="sdots" id="paiDots"></div>
+                            <button class="slide-btn" onclick="nextSlide('pai')">▶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEÇÃO: CASAL M -->
+        <section class="section" id="sec-Casal M">
+            <div class="section-content">
+                <div class="section-header">
+                    <h2 id="casalTitle">Nossa Família Unida</h2>
+                    <span class="date-badge">🎂 Abril — Mês Especial</span>
+                    <p class="section-desc" id="casalDesc">Pai, mãe e filho — juntos completamos no mesmo mês de abril.</p>
+                </div>
+                <div class="thank-you-section">
+                    <h3 id="casalThankTitle">Para Vocês Dois</h3>
+                    <p id="casalThankMsg">Pai e Mãe, vocês são a base de tudo o que sou. Obrigado por cada sacrifício, cada sorriso compartilhado, cada abraço que aqueceu meu coração. Amo vocês! 💜</p>
+                </div>
+                <h3 class="photo-section-title">📸 Fotos Especiais</h3>
+                <div id="casalLoading" class="loading-spinner"><div class="spinner"></div>Carregando fotos...</div>
+                <div class="photo-grid" id="casalPrincipal"></div>
+                <div id="casalNoPhotos" class="no-photos" style="display:none;">Nenhuma foto encontrada.<br><small>Adicione fotos em <b>fotos/Casal M/</b> nomeadas como 1.jpg, 2.jpg, etc.</small></div>
+                <div id="casalMomentosSection" style="display:none;">
+                    <h3 class="photo-section-title">✨ Momentos</h3>
+                    <div class="slideshow-section">
+                        <p class="ssub">Lembranças que aquecem o coração</p>
+                        <div class="slideshow-container" id="casalSlideshow"></div>
+                        <div class="slide-controls">
+                            <button class="slide-btn" onclick="prevSlide('casal')">◀</button>
+                            <div class="sdots" id="casalDots"></div>
+                            <button class="slide-btn" onclick="nextSlide('casal')">▶</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <footer class="site-footer">
+            <p>Feito com ♥ para minha família</p>
+            <div class="footer-sub">Álbum de Família — 2026</div>
+        </footer>
+    </div>
+
+    <!-- SETTINGS -->
+    <div id="settingsOverlay">
+        <div class="settings-panel">
+            <div class="settings-hdr">
+                <h2>⚙ Configurações</h2>
+                <button class="settings-x" id="setClose">✕</button>
+            </div>
+            <div id="passScreen" class="pass-screen">
+                <div class="big-lock">🔐</div>
+                <h3>Área Restrita</h3>
+                <p>Digite a senha para editar o site</p>
+                <div class="pass-row">
+                    <input type="password" id="passIn" placeholder="Senha..." autocomplete="off">
+                    <button class="pass-go" id="passGo">Entrar</button>
+                </div>
+                <div class="pass-err" id="passErr"></div>
+            </div>
+            <div id="setContent" style="display:none;">
+                <div class="s-body">
+                    <div class="s-tabs">
+                        <button class="s-tab active" onclick="sTab('geral',this)">📝 Geral</button>
+                        <button class="s-tab" onclick="sTab('maeMsg',this)">💐 Mãe — Msg</button>
+                        <button class="s-tab" onclick="sTab('paiMsg',this)">👔 Pai — Msg</button>
+                        <button class="s-tab" onclick="sTab('casalMsg',this)">💑 Casal — Msg</button>
+                        <button class="s-tab" onclick="sTab('audio',this)">🎵 Melodia</button>
+                        <button class="s-tab" onclick="sTab('reset',this)">🔄 Reset</button>
+                    </div>
+
+                    <div class="s-content active" id="tab-geral">
+                        <div class="s-group"><label>Título do Pergaminho</label><input type="text" id="cPT"></div>
+                        <div class="s-group"><label>Mensagem do Pergaminho</label><textarea id="cPM"></textarea></div>
+                        <div class="s-group"><label>Título do Site</label><input type="text" id="cST"></div>
+                        <button class="s-save" onclick="saveSettings()">💾 Salvar Alterações</button>
+                    </div>
+
+                    <div class="s-content" id="tab-maeMsg">
+                        <div class="s-group"><label>Título Seção</label><input type="text" id="cMT"></div>
+                        <div class="s-group"><label>Descrição Seção</label><textarea id="cMD"></textarea></div>
+                        <div class="s-group"><label>Título Agradecimento</label><input type="text" id="cMTT"></div>
+                        <div class="s-group"><label>Mensagem de Agradecimento</label><textarea id="cMTM" style="min-height:160px;"></textarea></div>
+                        <button class="s-save" onclick="saveSettings()">💾 Salvar Alterações</button>
+                    </div>
+
+                    <div class="s-content" id="tab-paiMsg">
+                        <div class="s-group"><label>Título Seção</label><input type="text" id="cPT2"></div>
+                        <div class="s-group"><label>Descrição Seção</label><textarea id="cPD2"></textarea></div>
+                        <div class="s-group"><label>Título Agradecimento</label><input type="text" id="cPTT2"></div>
+                        <div class="s-group"><label>Mensagem de Agradecimento</label><textarea id="cPTM2" style="min-height:160px;"></textarea></div>
+                        <button class="s-save" onclick="saveSettings()">💾 Salvar Alterações</button>
+                    </div>
+
+                    <div class="s-content" id="tab-casalMsg">
+                        <div class="s-group"><label>Título Seção</label><input type="text" id="cCT"></div>
+                        <div class="s-group"><label>Descrição Seção</label><textarea id="cCD"></textarea></div>
+                        <div class="s-group"><label>Título Agradecimento</label><input type="text" id="cCTT"></div>
+                        <div class="s-group"><label>Mensagem de Agradecimento</label><textarea id="cCTM" style="min-height:160px;"></textarea></div>
+                        <button class="s-save" onclick="saveSettings()">💾 Salvar Alterações</button>
+                    </div>
+
+                    <div class="s-content" id="tab-audio">
+                        <div class="s-group">
+                            <label>Arquivo de Áudio (colocar na pasta <b>melodias/</b>)</label>
+                            <div class="s-group"><label>Nome do arquivo:</label><input type="text" id="cAudioName" placeholder="ex: musica.mp3"></div>
+                            <div class="hint">Coloque o arquivo de áudio na pasta <b>melodias/</b> e escreva o nome aqui</div>
+                        </div>
+                        <div class="s-group"><label>Ou cole URL completa do áudio</label><input type="url" id="cAudioUrl" placeholder="https://exemplo.com/musica.mp3"></div>
+                        <div class="s-group"><label><input type="checkbox" id="cAP" style="margin-right:6px;">Tocar automaticamente</label></div>
+                        <button class="s-save" onclick="saveSettings()">💾 Salvar Alterações</button>
+                    </div>
+
+                    <div class="s-content" id="tab-reset">
+                        <div class="s-group" style="text-align:center;padding:25px 0;">
+                            <p style="color:var(--rose);margin-bottom:18px;font-family:'Playfair Display',serif;">⚠️ Restaurar tudo ao original</p>
+                            <button onclick="doReset()" style="padding:12px 35px;background:var(--rose);color:white;border:none;border-radius:10px;cursor:pointer;font-family:'Playfair Display',serif;">🔄 Resetar</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast">✅ Salvo!</div>
+    <audio id="audioEl" loop preload="auto"></audio>
+
+    <script>
+    document.addEventListener('DOMContentLoaded', function() {
+
+        /* ===== DEFAULT DATA ===== */
+        var DEF = {
+            pT:'Para Minha Família',
+            pM:'Este álbum foi criado com todo o amor do mundo para vocês. Cada foto, cada palavra, carrega um pedacinho da gratidão que tenho por cada momento que vivemos juntos.',
+            sT:'📖 Álbum da Família',
+            mae:{ t:'Minha Querida Mamãe', d:'A mulher mais forte, linda e amorosa que conheço. Este espaço é dedicado a celebrar você.', tt:'Obrigado, Mãe', tm:'Mãe, obrigado por tudo. Por cada abraço, cada conselho, cada noite em que você ficou acordada cuidando de mim. Você é minha heroína, meu porto seguro, meu maior exemplo. Eu te amo mais do que palavras podem expressar. Feliz aniversário! 💛' },
+            pai:{ t:'Meu Grande Pai', d:'O homem que me ensinou o valor da força e do amor. Este espaço celebra tudo o que você é.', tt:'Obrigado, Pai', tm:'Pai, obrigado por ser meu exemplo, meu guia, meu herói. Cada ensinamento seu moldou quem eu sou. Te amo demais! 💙' },
+            casal:{ t:'Nossa Família Unida', d:'Pai, mãe e filho — juntos completamos no mesmo mês de abril. Este espaço é para celebrar nosso amor.', tt:'Para Vocês Dois', tm:'Pai e Mãe, vocês são a base de tudo o que sou. Obrigado por cada sacrifício, cada sorriso compartilhado, cada abraço que aqueceu meu coração. Amo vocês! 💜' },
+            audioName:'',
+            audioUrl:'',
+            autoPlay:false
+        };
+
+        var D;
+        try { var sv = localStorage.getItem('famAlbum'); D = sv ? JSON.parse(sv) : JSON.parse(JSON.stringify(DEF)); }
+        catch(e) { D = JSON.parse(JSON.stringify(DEF)); }
+
+        function el(id) { return document.getElementById(id); }
+        function save() { try { localStorage.setItem('famAlbum', JSON.stringify(D)); } catch(e) { toast('⚠️ Armazenamento cheio!'); } }
+
+        /* ===== AUTO-DETECT PHOTOS ===== */
+        var sectionPhotos = {};
+        var MAX_PHOTOS = 50;
+        var CONSECUTIVE_FAIL = 5;
+
+        function detectPhotos(folderName, callback) {
+            var basePath = 'fotos/' + folderName + '/';
+            var photos = [];
+            var consecutive = 0;
+            var current = 1;
+            var exts = ['.jpg', '.jpeg', '.png', '.webp'];
+
+            function tryNext() {
+                if (current > MAX_PHOTOS || consecutive >= CONSECUTIVE_FAIL) {
+                    callback(photos);
+                    return;
+                }
+                var found = false;
+                var extIdx = 0;
+
+                function tryExt() {
+                    if (extIdx >= exts.length) {
+                        consecutive++;
+                        current++;
+                        extIdx = 0;
+                        tryNext();
+                        return;
+                    }
+                    var img = new Image();
+                    img.onload = function() {
+                        photos.push({ num: current, src: basePath + current + exts[extIdx] });
+                        found = true;
+                        consecutive = 0;
+                        current++;
+                        extIdx = 0;
+                        tryNext();
+                    };
+                    img.onerror = function() {
+                        extIdx++;
+                        tryExt();
+                    };
+                    img.src = basePath + current + exts[extIdx];
+                }
+                tryExt();
+            }
+            tryNext();
+        }
+
+        /* ===== RENDER SECTION ===== */
+        function renderSection(sectionId, folderName, photoData) {
+            var loadingEl = el(sectionId + 'Loading');
+            var principalEl = el(sectionId + 'Principal');
+            var noPhotosEl = el(sectionId + 'NoPhotos');
+            var momentosEl = el(sectionId + 'MomentosSection');
+            var slideshowEl = el(sectionId + 'Slideshow');
+            var dotsEl = el(sectionId + 'Dots');
+
+            if (loadingEl) loadingEl.style.display = 'none';
+
+            if (!photoData || photoData.length === 0) {
+                if (noPhotosEl) noPhotosEl.style.display = 'block';
+                if (principalEl) principalEl.innerHTML = '';
+                return;
+            }
+
+            if (noPhotosEl) noPhotosEl.style.display = 'none';
+
+            // First 4 = principal
+            var principal = photoData.slice(0, 4);
+            var momentos = photoData.slice(4);
+
+            if (principalEl) {
+                principalEl.innerHTML = '';
+                principal.forEach(function(p) {
+                    var c = document.createElement('div');
+                    c.className = 'photo-card';
+                    c.innerHTML = '<div class="pw"><img src="'+p.src+'" alt="Foto '+p.num+'" loading="lazy"><div class="po"><h4>Foto '+p.num+'</h4><p>Momento especial</p></div></div>';
+                    c.addEventListener('click', function() { openLB(p.src, 'Foto '+p.num, 'Momento especial'); });
+                    principalEl.appendChild(c);
+                });
+            }
+
+            // Momentos slideshow
+            if (momentosEl && momentos.length > 0) {
+                momentosEl.style.display = 'block';
+                if (slideshowEl) {
+                    slideshowEl.innerHTML = '';
+                    if (dotsEl) dotsEl.innerHTML = '';
+                    momentos.forEach(function(p, idx) {
+                        var se = document.createElement('div');
+                        se.className = 'slide' + (idx === 0 ? ' active-slide' : '');
+                        se.innerHTML = '<img src="'+p.src+'" alt="Momento '+p.num+'" loading="lazy"><div class="slide-caption"><h4>Momento '+p.num+'</h4><p>Lembrança especial</p></div>';
+                        slideshowEl.appendChild(se);
+                        var dot = document.createElement('button');
+                        dot.className = 'sdot' + (idx === 0 ? ' active-dot' : '');
+                        (function(i) { dot.addEventListener('click', function() { goSlide(sectionId, i); }); })(idx);
+                        dotsEl.appendChild(dot);
+                    });
+                    slideState[sectionId] = { cur: 0, total: momentos.length, int: null };
+                    resetAutoPlay(sectionId);
+                }
+            } else {
+                if (momentosEl) momentosEl.style.display = 'none';
+            }
+
+            sectionPhotos[sectionId] = photoData;
+        }
+
+        /* ===== SLIDESHOW ===== */
+        var slideState = {};
+
+        function updateSlide(id) {
+            var st = slideState[id];
+            if (!st) return;
+            var sc = el(id + 'Slideshow');
+            var dd = el(id + 'Dots');
+            if (!sc || !dd) return;
+            var slides = sc.querySelectorAll('.slide');
+            var dots = dd.querySelectorAll('.sdot');
+            slides.forEach(function(s, i) { s.classList.toggle('active-slide', i === st.cur); });
+            dots.forEach(function(d, i) { d.classList.toggle('active-dot', i === st.cur); });
+        }
+
+        window.nextSlide = function(id) {
+            var st = slideState[id];
+            if (!st) return;
+            st.cur = (st.cur + 1) % st.total;
+            updateSlide(id);
+            resetAutoPlay(id);
+        };
+        window.prevSlide = function(id) {
+            var st = slideState[id];
+            if (!st) return;
+            st.cur = (st.cur - 1 + st.total) % st.total;
+            updateSlide(id);
+            resetAutoPlay(id);
+        };
+        window.goSlide = function(id, i) {
+            var st = slideState[id];
+            if (!st) return;
+            st.cur = i;
+            updateSlide(id);
+            resetAutoPlay(id);
+        };
+        function resetAutoPlay(id) {
+            var st = slideState[id];
+            if (!st) return;
+            clearInterval(st.int);
+            st.int = setInterval(function() { window.nextSlide(id); }, 4000);
+        }
+
+        /* ===== PARCHMENT ===== */
+        function openAlbum() {
+            el('parchment-overlay').classList.add('hidden');
+            el('main-site').classList.add('visible');
+            tryAutoPlay();
+        }
+        el('openAlbumBtn').addEventListener('click', function(e) { e.stopPropagation(); openAlbum(); });
+
+        /* ===== AUDIO ===== */
+        function setupAudio() {
+            var ap = el('audioPlayer'), ae = el('audioEl');
+            var src = '';
+            if (D.audioName) {
+                src = 'melodias/' + D.audioName;
+            }
+            if (!src && D.audioUrl) {
+                src = D.audioUrl;
+            }
+            if (src) {
+                ae.src = src;
+                ap.classList.add('show');
+            } else {
+                ae.src = '';
+                ap.classList.remove('show');
+            }
+        }
+
+        function tryAutoPlay() {
+            var ae = el('audioEl');
+            if (D.autoPlay && ae.src) {
+                ae.play().then(function() {
+                    playing = true;
+                    el('audioToggle').textContent = '⏸';
+                    el('audioWave').classList.remove('paused');
+                }).catch(function() {});
+            }
+        }
+
+        var playing = false;
+        el('audioToggle').addEventListener('click', function() {
+            var ae = el('audioEl');
+            if (!ae.src) return;
+            if (playing) { ae.pause(); playing = false; el('audioToggle').textContent = '▶'; el('audioWave').classList.add('paused'); }
+            else { ae.play().catch(function(){}); playing = true; el('audioToggle').textContent = '⏸'; el('audioWave').classList.remove('paused'); }
+        });
+
+        /* ===== LIGHTBOX ===== */
+        function openLB(src, t, d) {
+            el('lbImg').src = src;
+            el('lbTitle').textContent = t;
+            el('lbDesc').textContent = d;
+            el('lightbox').classList.add('open');
+        }
+        function closeLB() { el('lightbox').classList.remove('open'); }
+        el('lbClose').addEventListener('click', closeLB);
+        el('lightbox').addEventListener('click', function(e) { if (e.target === el('lightbox')) closeLB(); });
+
+        /* ===== NAV ===== */
+        window.goSection = function(id, btn) {
+            document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+            document.querySelectorAll('.nav-tab').forEach(function(t) { t.classList.remove('active'); });
+            el('sec-' + id).classList.add('active');
+            btn.classList.add('active');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        /* ===== APPLY SETTINGS TO UI ===== */
+        function applySettings() {
+            el('parchTitle').textContent = D.pT;
+            el('parchMsg').textContent = D.pM;
+            el('siteTitle').textContent = D.sT;
+            el('maeTitle').textContent = D.mae.t;
+            el('maeDesc').textContent = D.mae.d;
+            el('maeThankTitle').textContent = D.mae.tt;
+            el('maeThankMsg').textContent = D.mae.tm;
+            el('paiTitle').textContent = D.pai.t;
+            el('paiDesc').textContent = D.pai.d;
+            el('paiThankTitle').textContent = D.pai.tt;
+            el('paiThankMsg').textContent = D.pai.tm;
+            el('casalTitle').textContent = D.casal.t;
+            el('casalDesc').textContent = D.casal.d;
+            el('casalThankTitle').textContent = D.casal.tt;
+            el('casalThankMsg').textContent = D.casal.tm;
+            setupAudio();
+        }
+
+        /* ===== SETTINGS ===== */
+        var PASS = 'MacaringueL', unlocked = false;
+
+        el('gearBtn').addEventListener('click', function() {
+            el('settingsOverlay').classList.add('open');
+            unlocked = false;
+            el('passScreen').style.display = 'block';
+            el('setContent').style.display = 'none';
+            el('passIn').value = '';
+            el('passErr').textContent = '';
+            setTimeout(function() { el('passIn').focus(); }, 150);
+        });
+        el('setClose').addEventListener('click', function() { el('settingsOverlay').classList.remove('open'); });
+        el('settingsOverlay').addEventListener('click', function(e) { if (e.target === el('settingsOverlay')) el('settingsOverlay').classList.remove('open'); });
+
+        el('passGo').addEventListener('click', checkPass);
+        el('passIn').addEventListener('keydown', function(e) { if (e.key === 'Enter') checkPass(); });
+
+        function checkPass() {
+            if (el('passIn').value === PASS) {
+                unlocked = true;
+                el('passScreen').style.display = 'none';
+                el('setContent').style.display = 'block';
+                loadForm();
+            } else {
+                el('passErr').textContent = '❌ Senha incorreta';
+                el('passIn').style.borderColor = 'var(--rose)';
+                setTimeout(function() { el('passIn').style.borderColor = 'rgba(201,168,76,0.3)'; }, 1500);
+            }
+        }
+
+        window.sTab = function(id, btn) {
+            document.querySelectorAll('.s-tab').forEach(function(t) { t.classList.remove('active'); });
+            document.querySelectorAll('.s-content').forEach(function(c) { c.classList.remove('active'); });
+            btn.classList.add('active');
+            el('tab-' + id).classList.add('active');
+        };
+
+        function loadForm() {
+            el('cPT').value = D.pT;
+            el('cPM').value = D.pM;
+            el('cST').value = D.sT;
+            el('cMT').value = D.mae.t;
+            el('cMD').value = D.mae.d;
+            el('cMTT').value = D.mae.tt;
+            el('cMTM').value = D.mae.tm;
+            el('cPT2').value = D.pai.t;
+            el('cPD2').value = D.pai.d;
+            el('cPTT2').value = D.pai.tt;
+            el('cPTM2').value = D.pai.tm;
+            el('cCT').value = D.casal.t;
+            el('cCD').value = D.casal.d;
+            el('cCTT').value = D.casal.tt;
+            el('cCTM').value = D.casal.tm;
+            el('cAudioName').value = D.audioName || '';
+            el('cAudioUrl').value = D.audioUrl || '';
+            el('cAP').checked = D.autoPlay || false;
+        }
+
+        window.saveSettings = function() {
+            if (!unlocked) return;
+            D.pT = el('cPT').value; D.pM = el('cPM').value; D.sT = el('cST').value;
+            D.mae.t = el('cMT').value; D.mae.d = el('cMD').value;
+            D.mae.tt = el('cMTT').value; D.mae.tm = el('cMTM').value;
+            D.pai.t = el('cPT2').value; D.pai.d = el('cPD2').value;
+            D.pai.tt = el('cPTT2').value; D.pai.tm = el('cPTM2').value;
+            D.casal.t = el('cCT').value; D.casal.d = el('cCD').value;
+            D.casal.tt = el('cCTT').value; D.casal.tm = el('cCTM').value;
+            D.audioName = el('cAudioName').value;
+            D.audioUrl = el('cAudioUrl').value;
+            D.autoPlay = el('cAP').checked;
+            save(); applySettings();
+            toast('✅ Salvo com sucesso!');
+        };
+
+        window.doReset = function() {
+            if (confirm('Resetar tudo para o padrão?')) {
+                localStorage.removeItem('famAlbum'); location.reload();
+            }
+        };
+
+        function toast(msg) {
+            var t = el('toast'); t.textContent = msg; t.classList.add('show');
+            setTimeout(function() { t.classList.remove('show'); }, 3000);
+        }
+
+        /* ===== KEYBOARD ===== */
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') { closeLB(); el('settingsOverlay').classList.remove('open'); }
+            if (e.key === 'ArrowRight' && !el('lightbox').classList.contains('open')) {
+                var activeSec = document.querySelector('.section.active');
+                if (activeSec) { var id = activeSec.id.replace('sec-',''); window.nextSlide(id); }
+            }
+            if (e.key === 'ArrowLeft' && !el('lightbox').classList.contains('open')) {
+                var activeSec2 = document.querySelector('.section.active');
+                if (activeSec2) { var id2 = activeSec2.id.replace('sec-',''); window.prevSlide(id2); }
+            }
+        });
+
+        /* ===== TOUCH SLIDE ===== */
+        var tSX = 0;
+        document.querySelectorAll('.slideshow-container').forEach(function(sc) {
+            sc.addEventListener('touchstart', function(e) { tSX = e.changedTouches[0].screenX; }, {passive:true});
+            sc.addEventListener('touchend', function(e) {
+                var diff = tSX - e.changedTouches[0].screenX;
+                if (Math.abs(diff) > 50) {
+                    var id = sc.id.replace('Slideshow','');
+                    diff > 0 ? window.nextSlide(id) : window.prevSlide(id);
+                }
+            }, {passive:true});
+        });
+
+        /* ===== PARTICLES ===== */
+        var parch = el('parchment');
+        for (var i = 0; i < 12; i++) {
+            var pt = document.createElement('div');
+            pt.className = 'particle';
+            pt.style.left = Math.random() * 100 + '%';
+            pt.style.top = Math.random() * 100 + '%';
+            pt.style.animationDelay = Math.random() * 3 + 's';
+            pt.style.animationDuration = (2 + Math.random() * 3) + 's';
+            parch.appendChild(pt);
+        }
+
+        /* ===== INIT: Load photos + render ===== */
+        applySettings();
+
+        detectPhotos('Mae', function(photos) { renderSection('mae', 'Mae', photos); });
+        detectPhotos('Pai', function(photos) { renderSection('pai', 'Pai', photos); });
+        detectPhotos('Casal M', function(photos) { renderSection('casal', 'Casal M', photos); });
+
+    });
+    </script>
+</body>
+</html>
